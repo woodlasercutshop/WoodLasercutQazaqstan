@@ -1,7 +1,7 @@
 // Запуск приложения: шапка, меню, страницы, уведомления.
 import { L, shopName, html, raw, $, $$, lang, setLang, store, toast, chime, unlockSound, href, money } from './ui.js';
 import { icon } from './icons.js';
-import { api, fn, session, setSession, isStaff, demo } from './api.js';
+import { api, fn, session, setSession, isStaff } from './api.js';
 import { S, acts, forms, go, render, run, setRenderer, loadCatalog, applyTheme, cart, cmp } from './state.js';
 import { pages, miss, shop, query, regPoll } from './shop.js';
 import { guestPoll } from './chat.js';
@@ -18,7 +18,7 @@ const more = page => [...(isStaff() ? [] : [['#/chat', 'chat', L('Чат с ма
 const brand = () => { const n = shopName(), i = n.lastIndexOf(' '); return html`<img src="icons/logo-head.webp" width="48" height="48" alt=""><span class="wm"><b>${i > 0 ? n.slice(0, i) : n}</b>${i > 0 ? html`<small>${n.slice(i + 1)}</small>` : ''}</span>`; };
 function shell(page, sub) {
   document.title = (shopName()) + ' — ' + L('подарки и лазерная гравировка', 'сыйлықтар және лазермен ою'); const st = isStaff();
-  $('#top').innerHTML = html`<div class="in bar"><button class="ib side-btn" data-a="side" aria-label="${L('Меню', 'Мәзір')}">${icon('menu')}</button><a class="logo" href="#/">${brand()}</a><form class="find" data-f="search" role="search"><input type="search" name="q" value="${page === 'catalog' ? query().get('q') : ''}" placeholder="${L('Найти подарок', 'Сыйлық іздеу')}" aria-label="${L('Найти подарок', 'Сыйлық іздеу')}"><button class="ib" aria-label="${L('Найти', 'Іздеу')}">${icon('search')}</button></form><button class="lang" data-a="lang" aria-label="${L('Қазақ тіліне ауысу', 'Перейти на русский язык')}">${lang === 'kk' ? 'РУС' : 'ҚАЗ'}</button>${session.user ? html`<a class="ib" href="#/inbox" aria-label="${L('Уведомления', 'Хабарландырулар')}">${icon('bell')}${S.unread ? html`<b class="badge">${S.unread}</b>` : ''}</a>` : ''}<a class="ib wideonly" href="#/fav" aria-label="${L('Избранное', 'Таңдаулы')}">${icon('heart')}</a></div>${demo ? html`<p class="demo">${L('Демо-режим. Данные хранятся только на этом устройстве.', 'Демо режим. Деректер тек осы құрылғыда сақталады.')}</p>` : ''}${S.offline ? html`<p class="demo">${L('Нет интернета. Вы видите сохранённый каталог.', 'Интернет жоқ. Сіз сақталған каталогты көріп тұрсыз.')}</p>` : ''}`.s;
+  $('#top').innerHTML = html`<div class="in bar"><button class="ib side-btn" data-a="side" aria-label="${L('Меню', 'Мәзір')}">${icon('menu')}</button><a class="logo" href="#/">${brand()}</a><form class="find" data-f="search" role="search"><input type="search" name="q" value="${page === 'catalog' ? query().get('q') : ''}" placeholder="${L('Найти подарок', 'Сыйлық іздеу')}" aria-label="${L('Найти подарок', 'Сыйлық іздеу')}"><button class="ib" aria-label="${L('Найти', 'Іздеу')}">${icon('search')}</button></form><button class="lang" data-a="lang" aria-label="${L('Қазақ тіліне ауысу', 'Перейти на русский язык')}">${lang === 'kk' ? 'РУС' : 'ҚАЗ'}</button>${session.user ? html`<a class="ib" href="#/inbox" aria-label="${L('Уведомления', 'Хабарландырулар')}">${icon('bell')}${S.unread ? html`<b class="badge">${S.unread}</b>` : ''}</a>` : ''}<a class="ib wideonly" href="#/fav" aria-label="${L('Избранное', 'Таңдаулы')}">${icon('heart')}</a></div>${S.offline ? html`<p class="netoff">${L('Нет интернета. Вы видите сохранённый каталог.', 'Интернет жоқ. Сіз сақталған каталогты көріп тұрсыз.')}</p>` : ''}`.s;
   // Нижнее меню покупателя: страницы магазина. У продавца и разработчика: вкладки кабинета и профиль.
   const work = [['#/cab/requests', 'request', L('Заявки', 'Өтінімдер'), sub === 'requests', S.badges.requests], ['#/cab/orders', 'order', L('Заказы', 'Тапсырыстар'), sub === 'orders', S.badges.orders], ['#/cab/products', 'box', L('Товары', 'Тауарлар'), sub === 'products' || sub === 'product'], ['#/cab/chats', 'chat', L('Чаты', 'Чаттар'), sub === 'chats' || sub === 'bot', S.badges.chats]];
   $('#nav').innerHTML = html`<div class="pages">${st ? [...work, PAGES(page).at(-1)].map(x => item(x)) : menu(page)}</div>`.s;
@@ -65,17 +65,17 @@ async function subscribe() {
 acts.pushOn = el => run(el, async () => {
   if (!('Notification' in window) || !('serviceWorker' in navigator)) return toast(/iPhone|iPad/.test(navigator.userAgent) ? L('Сначала добавьте {shop} на экран «Домой».', 'Алдымен {shop} қосымшасын басты экранға қосыңыз.') : L('Этот браузер не показывает уведомления.', 'Бұл браузер хабарландыру көрсетпейді.'), true);
   if (await Notification.requestPermission() !== 'granted') return toast(L('Разрешите уведомления в настройках телефона.', 'Телефон баптауларында хабарландыруға рұқсат беріңіз.'), true);
-  if (!demo) await subscribe(); chime(); toast(L('Уведомления включены', 'Хабарландырулар қосылды'));
+  await subscribe(); chime(); toast(L('Уведомления включены', 'Хабарландырулар қосылды'));
 });
 let lastId = store.get('lastn', 0);
 async function poll() {
   regPoll(); guestPoll(); if (!session.token) return; const r = await api('poll').catch(() => null); if (!r) return;
   const old = JSON.stringify([S.badges, S.unread]); S.badges = r.badges || {}; S.unread = r.unread;
-  if (r.last && r.last.id > lastId) { const text = lang === 'kk' ? r.last.kk : r.last.ru; if (r.unread) { chime(); toast(text); if (document.hidden && Notification?.permission === 'granted' && demo) (await navigator.serviceWorker?.ready)?.showNotification(shopName(), { body: text, icon: 'icons/icon-192.png', data: { link: r.last.link } }); const p = location.hash; if (r.last.link && /^#\/(cab\/(orders|requests|reviews|chats$)|orders?)/.test(p) && !$('dialog') && !$('#main input:focus, #main textarea:focus')) render(true); } lastId = r.last.id; store.set('lastn', lastId); }
+  if (r.last && r.last.id > lastId) { const text = lang === 'kk' ? r.last.kk : r.last.ru; if (r.unread) { chime(); toast(text); const p = location.hash; if (r.last.link && /^#\/(cab\/(orders|requests|reviews|chats$)|orders?)/.test(p) && !$('dialog') && !$('#main input:focus, #main textarea:focus')) render(true); } lastId = r.last.id; store.set('lastn', lastId); }
   if (old !== JSON.stringify([S.badges, S.unread])) { const [p, s] = route(); if (!$('.find input:focus')) shell(p, p === 'cab' ? s : ''); navigator.setAppBadge?.(r.unread).catch(() => {}); }
 }
 addEventListener('wlc-poll', poll); addEventListener('wlc-logout', () => { toast(L('Войдите снова.', 'Қайта кіріңіз.'), true); go('#/login'); });
-addEventListener('wlc-login', () => { lastId = 0; poll(); if (!demo && window.Notification?.permission === 'granted') subscribe().catch(() => {}); });
+addEventListener('wlc-login', () => { lastId = 0; poll(); if (window.Notification?.permission === 'granted') subscribe().catch(() => {}); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 // Новая версия приложения. Страница обновляется сразу. Форма с данными и открытое окно откладывают обновление.
 let stale = false;
@@ -103,5 +103,5 @@ const hideSplash = () => setTimeout(() => { const s = $('#splash'); if (!s) retu
   if (!session.user && !seen('start') && ['', '#', '#/'].includes(location.hash)) { history.replaceState(null, '', '#/login'); S.first = true; }
   mark('start');
   await render(); hideSplash(); poll(); setInterval(poll, 20000); setInterval(() => { if ($('#regwait') && !document.hidden) regPoll(); }, 5000); setInterval(() => { if (!document.hidden && !/^#\/(cab|checkout|custom|login)/.test(location.hash)) loadCatalog().catch(() => {}); }, 300000);
-  if (!demo && session.token && window.Notification?.permission === 'granted') subscribe().catch(() => {});
+  if (session.token && window.Notification?.permission === 'granted') subscribe().catch(() => {});
 })();

@@ -1,7 +1,7 @@
 // Витрина покупателя.
 import { L, F, shopName, cost, html, raw, $, $$, money, date, phoneView, normPhone, src, kaspiLink, href, wa, toast, modal, ask, copy, shrink, pick, store, lang, esc, chime } from './ui.js';
 import { icon } from './icons.js';
-import { api, fn, upload, session, setSession, device, demo } from './api.js';
+import { api, fn, upload, session, setSession, device } from './api.js';
 import { S, acts, forms, go, render, run, cart, fav, cmp, seen, kids, inCat, ROOT, loadCatalog } from './state.js';
 import { HOLIDAYS, heroArt } from './holidays.js';
 import { docText, md } from './docs.js';

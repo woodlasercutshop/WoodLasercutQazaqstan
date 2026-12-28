@@ -105,7 +105,7 @@ let trs = new Set(), warned = false; const pendingTr = () => Promise.allSettled(
 acts.tr = el => {
   delete el.dataset.auto; const key = el.name || el.dataset.k, l = key.slice(-2), to = l === 'ru' ? 'kk' : 'ru', other = el.name ? el.form.elements[key.slice(0, -2) + to] : $(`[data-k="${key.slice(0, -2)}${to}"]`, el.closest('.spec'));
   const v = el.value.trim(); if (!v || !other || (other.value.trim() && !other.dataset.auto)) return;
-  const job = translate(v, to).then(t => { if (el.value.trim() === v) { other.value = t; other.dataset.auto = 1; } }).catch(e => { if (!warned) { warned = true; toast(L('Перевод не выполнен. Заполните второй язык вручную.', 'Аударма орындалмады. Екінші тілді қолмен толтырыңыз.') + ' ' + (e === 'ai_key' || e === 'demo' ? L('Для перевода подключите ИИ.', 'Аударма үшін ЖИ қосыңыз.') : ''), true); } }).finally(() => { trs.delete(job); other.classList.remove('busy'); });
+  const job = translate(v, to).then(t => { if (el.value.trim() === v) { other.value = t; other.dataset.auto = 1; } }).catch(e => { if (!warned) { warned = true; toast(L('Перевод не выполнен. Заполните второй язык вручную.', 'Аударма орындалмады. Екінші тілді қолмен толтырыңыз.') + ' ' + (e === 'ai_key' ? L('Для перевода подключите ИИ.', 'Аударма үшін ЖИ қосыңыз.') : ''), true); } }).finally(() => { trs.delete(job); other.classList.remove('busy'); });
   other.classList.add('busy'); trs.add(job);
 };
 
