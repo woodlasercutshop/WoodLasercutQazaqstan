@@ -1,0 +1,5 @@
+[functions.wlc]
+verify_jwt = false
+
+[functions.wlc-kaspi]
+verify_jwt = false
