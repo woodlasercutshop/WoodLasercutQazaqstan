@@ -36,10 +36,10 @@ export function applyTheme(t = {}) {
   for (const f of new Set([font(t.font), font(t.head)])) if (!['Golos Text', 'Montserrat'].includes(f)) {
     const id = 'f-' + f.replace(/ /g, ''); if (!document.getElementById(id)) { const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = `https://fonts.googleapis.com/css2?family=${f.replace(/ /g, '+')}:wght@400;500;700&display=swap`; document.head.append(l); }
   }
-  const ph = /^(https:\/\/|data:image\/|images\/)[^"\\)]+$/.test(t.bg_photo || '') ? new URL(t.bg_photo, document.baseURI).href : '';
+  const ph = /^(https:\/\/|data:image\/|images\/|media\/)[^"\\)]+$/.test(t.bg_photo || '') ? new URL(t.bg_photo, document.baseURI).href : '';
   S.holiday = current(t);
   // Праздник меняет встроенный фон. Своё фото фона остаётся.
-  const hol = S.holiday && !/^(https:|data:)/.test(t.bg_photo || ''); set('--hol-bg', hol ? holidayBg(S.holiday) : 'none'); set('--hol-icon', S.holiday ? holidayIcon(S.holiday) : 'none');
+  const hol = S.holiday && !/^(https:|data:|media\/)/.test(t.bg_photo || ''); set('--hol-bg', hol ? holidayBg(S.holiday) : 'none'); set('--hol-icon', S.holiday ? holidayIcon(S.holiday) : 'none');
   const c = document.body.classList; c.toggle('hol', !!hol); c.toggle('has-bg', !!(ph || hol)); c.toggle('lit', !!S.holiday); set('--bg-photo', ph ? `url("${ph}")` : 'none'); set('--bg-dim', (t.bg_dim ?? 85) + '%');
   const g = document.querySelector('#garland'); if (g && g.dataset.h !== S.holiday) { g.dataset.h = S.holiday; g.innerHTML = garland(S.holiday) + ''; }
   r.dataset.holiday = S.holiday; particles(S.holiday, t.particles !== false);
