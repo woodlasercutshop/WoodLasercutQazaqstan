@@ -5,7 +5,7 @@
   sudo wlc status               адрес и состояние
   sudo wlc move                 перенести данные из Supabase
   sudo wlc open                 открыть магазин для всех покупателей
-  sudo wlc close                закрыть магазин для всех, кроме вашей сети Tailscale
+  sudo wlc close                закрыть магазин: он отвечает 503, другие приложения работают
   sudo wlc developer            новый номер или пароль разработчика
   sudo wlc ai                   ключ ИИ
   sudo wlc update               взять новую версию сейчас
@@ -26,13 +26,14 @@ BIN = '/usr/local/bin/wlc'
 STATE = '/var/lib/wlc-new'              # новая версия, создаёт systemd (StateDirectory)
 UNIT = '/etc/systemd/system/wlc-update'
 RAW = f'https://raw.githubusercontent.com/woodlasercutshop/{APP}/home-server/home.mjs'
-HOME_SHA = 'd7035662e34a7397b0d5effc7794f8d06ff9808110177bd650c653ea0c75ba2f'
+HOME_SHA = 'b438cda603dc485411ef392bdbaf9340d4c5673aaa7833fb82da95f7aeff0e9a'
 LIB, DATA, COPIES = '/usr/local/lib/wlc', '/var/lib/wlc', '/var/backups/wlc'
 SOCK, ENV = '/run/wlc/http.sock', '/etc/wlc.env'
 OLD = 'https://diolhyjjjkvzlnxosvpb.supabase.co'       # прежний сервер: только для команды move
 OLD_KEY = 'sb_publishable_H8IQTCIM6fjS68jElRstng_bqMXc_MR'  # открытый ключ, он уже стоит в config.js сайта
 KEEP = 30                               # сколько копий хранить
-PORTS = (10000, 8443, 443)              # Tailscale открывает для всех только эти порты
+PORTS = (10000, 8443, 443)              # Tailscale открывает для всех только эти порты. Порт 10000 общий: у каждого приложения свой путь
+CLOSED = DATA + '/closed'               # есть файл: магазин отвечает 503
 OK_PATH = re.compile(r'^(?!(?:server|supabase|tools)/)(?:[\w-]+/)*[\w-][\w.-]*\.(?:html|js|css|json|webmanifest|woff2|png|jpe?g|webp|avif|svg|ico|gif|mp4|txt|pdf)$')
 CORE = ('server/schema.sql',)
 MAX_FILE, MAX_ALL = 6 << 20, 160 << 20
@@ -207,7 +208,7 @@ def http(path='/health', body=None):
             c.settimeout(60)
             c.connect(SOCK)
             data = b'' if body is None else json.dumps(body).encode()
-            c.sendall(f'{"GET" if body is None else "POST"} {path} HTTP/1.0\r\nHost: home\r\nConnection: close\r\nContent-Type: application/json\r\n'
+            c.sendall(f'{"GET" if body is None else "POST"} {path} HTTP/1.0\r\nHost: home\r\nConnection: close\r\nX-Wlc-Local: 1\r\nContent-Type: application/json\r\n'
                       f'Content-Length: {len(data)}\r\n\r\n'.encode() + data)
             out = b''
             while d := c.recv(65536):
@@ -608,6 +609,32 @@ def ours(cfg):
     return None, False
 
 
+def shared(cfg, port):
+    """Адреса порта: путь и программа. Открыт ли порт для всех."""
+    out, public = {}, False
+    for hp, web in (cfg.get('Web') or {}).items():
+        if hp.endswith(f':{port}'):
+            out.update({p.rstrip('/') or '/': h.get('Proxy') or h.get('Path') or '?' for p, h in (web.get('Handlers') or {}).items()})
+            public = public or bool((cfg.get('AllowFunnel') or {}).get(hp))
+    return out, public
+
+
+def serve(port, want):
+    """Ставит только свой путь «/». Открытый порт остаётся открытым, чужие пути не меняются."""
+    for n in range(6):                  # другая программа может менять адреса в ту же секунду
+        before, was = shared(ts_json('serve', 'status'), port)
+        if before.get('/', 'unix:' + SOCK) != 'unix:' + SOCK:
+            stop(f'Главный адрес порта {port} занимает другое приложение. Ничего не изменено. Пришлите снимок этого текста.')
+        public = want or was
+        r = subprocess.run(['tailscale', 'funnel' if public else 'serve', '--bg', '--yes', f'--https={port}', 'unix:' + SOCK], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        if not r.returncode or 'etag mismatch' not in r.stdout + r.stderr:
+            break
+        time.sleep(1 + n / 2)
+    after, now = shared(ts_json('serve', 'status'), port)
+    if r.returncode or now != public or after.get('/') != 'unix:' + SOCK or any(after.get(p) != v for p, v in before.items()):
+        stop('Tailscale не открыл адрес. Если ниже есть ссылка, откройте её. Потом повторите команду. Если ссылки нет, пришлите снимок.\n' + (r.stdout + r.stderr).strip()[-600:])
+
+
 def listening():
     """Порты, которые уже слушают другие программы."""
     out = set()
@@ -640,6 +667,8 @@ def install():
     host = ts_ready()
     cfg = ts_json('serve', 'status')
     port, _ = ours(cfg)
+    if not port:                        # на общем порту уже есть другие приложения, а главный адрес свободен
+        port = next((p for p in PORTS if shared(cfg, p)[0] and '/' not in shared(cfg, p)[0]), None)
     if not port:
         busy = listening() | {int(p) for p in (cfg.get('TCP') or {})}
         for fg in (cfg.get('Foreground') or {}).values():
@@ -685,15 +714,11 @@ def install():
     backup('после установки')
     print(f'5/6 Открываю адрес внутри Tailscale, порт {port}')
     if not ours(cfg)[0]:
-        print('    Если появится ссылка, откройте её и включите HTTPS.', flush=True)
-        r = subprocess.run(['tailscale', 'serve', '--bg', '--yes', f'--https={port}', 'unix:' + SOCK], stdin=subprocess.DEVNULL)
-        if r.returncode or ours(ts_json('serve', 'status'))[0] != port:
-            stop('Адрес не открыт. Если выше есть ссылка, включите HTTPS по ней.\n'
-                 'Потом введите: sudo wlc install. Если ссылки нет, пришлите снимок.')
+        serve(port, False)
     print('6/6 Проверяю адрес. Первый раз это занимает до двух минут', flush=True)
     url, res, end = f'https://{host}:{port}/{APP}/', '', time.time() + 120
     while time.time() < end:
-        res = answer(url)
+        res = os.path.exists(CLOSED) or answer(url)
         if res is True:
             break
         time.sleep(4)
@@ -707,23 +732,27 @@ def install():
 
 
 def reach(on):
-    """Открывает магазин в интернете (Tailscale Funnel) или закрывает его."""
+    """Открывает магазин или закрывает его. Закрытый магазин отвечает 503. Другие приложения порта работают дальше."""
     host = ts_ready()
     port, public = ours(ts_json('serve', 'status'))
     if not port:
         stop('Магазин не стоит. Введите: sudo wlc install')
     if on and not os.path.exists(DATA + '/moved'):
         stop('Сначала перенесите данные. Введите: sudo wlc move')
-    if public != on:
-        if on:
-            print('Если появится ссылка, откройте её и включите Funnel.', flush=True)
-        r = subprocess.run(['tailscale', 'funnel' if on else 'serve', '--bg', '--yes', f'--https={port}', 'unix:' + SOCK], stdin=subprocess.DEVNULL)
-        if r.returncode or ours(ts_json('serve', 'status')) != (port, on):
-            stop('Tailscale не изменил доступ. Если выше есть ссылка, включите Funnel по ней.\nПотом повторите команду. Если ссылки нет, пришлите снимок.')
-    print('Магазин открыт для всех покупателей.' if on else 'Магазин закрыт. Его видит только ваша сеть Tailscale.')
+    if not on:
+        with open(CLOSED, 'w') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M:%S'))
+        print('Магазин закрыт. Он показывает текст «Магазин временно закрыт».')
+        print('Другие приложения работают. Открыть магазин: sudo wlc open')
+        return
+    if os.path.exists(CLOSED):
+        os.unlink(CLOSED)
+    if not public:
+        serve(port, True)
+    print('Магазин открыт для всех покупателей.')
     print(f'Адрес: https://{host}:{port}/{APP}/')
-    if on:
-        print('Новый адрес начинает работать через 10 минут.\nОтключите Tailscale на телефоне и откройте адрес.')
+    if not public:
+        print('Новый адрес начинает работать через 10 минут.')
 
 
 def update():
@@ -745,9 +774,11 @@ def status():
         stop('Магазин не стоит. Введите: sudo wlc install')
     res = answer(f'https://{host}:{port}/{APP}/')
     timer = run('systemctl', 'is-active', 'wlc-update.timer', check=False).strip() == 'active'
+    if os.path.exists(CLOSED):
+        res = healthy(5) or 'сервер магазина не отвечает'
     print('ГОТОВО' if res is True else 'НЕ ОТВЕЧАЕТ: ' + str(res))
     print(f'Адрес:      https://{host}:{port}/{APP}/')
-    print('Доступ:     ' + ('ОТКРЫТ ДЛЯ ВСЕХ' if public else 'только ваша сеть Tailscale'))
+    print('Доступ:     ' + ('закрыт командой close. Открыть: sudo wlc open' if os.path.exists(CLOSED) else 'ОТКРЫТ ДЛЯ ВСЕХ' if public else 'только ваша сеть Tailscale'))
     print('Обновление: ' + ('само, каждые 30 минут' if timer else 'выключено'))
     last = (copies() or ['нет'])[0].replace('_', ' ').replace('-', ':', 9)
     last = re.sub(r'^(\d+):(\d+):(\d+) (\d+):(\d+):\d+$', r'\3.\2.\1 \4:\5', last)
@@ -762,9 +793,13 @@ def status():
 def remove():
     if os.path.exists('/etc/systemd/system/wlc.service') and pg_port():
         backup('до удаления')
-    port, _ = ours(ts_json('serve', 'status')) if shutil.which('tailscale') else (None, False)
-    if port:
-        run('tailscale', 'serve', f'--https={port}', 'off')
+    port, public = ours(ts_json('serve', 'status')) if shutil.which('tailscale') else (None, False)
+    if port:                            # убираем только свой путь, другие приложения порта остаются
+        before = shared(ts_json('serve', 'status'), port)[0]
+        run('tailscale', 'funnel' if public else 'serve', '--yes', f'--https={port}', '--set-path=/', 'off')
+        after, now = shared(ts_json('serve', 'status'), port)
+        if any(after.get(p) != v for p, v in before.items() if p != '/') or (after and now != public):
+            print('ВНИМАНИЕ: адреса других приложений изменились. Пришлите снимок этого текста.')
     for u in ('wlc-update.timer', 'wlc-copy.timer', 'wlc-update.service', 'wlc.service'):
         run('systemctl', 'disable', '--now', u, check=False)
     for u in ('wlc-update.service', 'wlc-update.timer', 'wlc-copy.service', 'wlc-copy.timer', 'wlc.service'):
@@ -779,9 +814,10 @@ def remove():
     shutil.rmtree(LIB, ignore_errors=True)
     if os.path.exists(BIN):
         os.unlink(BIN)
-    if os.path.exists(ENV):
-        os.unlink(ENV)
-    print('Приложение убрано. Другие сайты сервера не изменены.')
+    for f in (ENV, CLOSED):
+        if os.path.exists(f):
+            os.unlink(f)
+    print('Приложение убрано.')
     print(f'Данные остались: база wlc, фото в {DATA}, копии в {COPIES}.')
 
 

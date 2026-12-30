@@ -2334,6 +2334,8 @@ var PAGE = /^(?:[\w-]+\/)*[\w-][\w.-]*\.(\w+)$/;
 var CONFIG = `// Домашний сервер. Supabase здесь не используется.
 window.SHOP = { name: 'WoodLasercut Qazaqstan', api: 'api' };
 `;
+var CLOSED = path.join(path.dirname(FILES), "closed");
+var SHUT = '<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>WoodLasercut Qazaqstan</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#171310;color:#fff;font:18px/1.5 system-ui;text-align:center"><main><h1 style="color:#f5b62e">WoodLasercut Qazaqstan</h1><p>Магазин временно закрыт. Откройте страницу позже.<br><span lang="kk">Дүкен уақытша жабық. Бетті кейінірек ашыңыз.</span></p></main></html>';
 var hits = /* @__PURE__ */ new Map();
 setInterval(() => {
   const n = Date.now();
@@ -2379,6 +2381,7 @@ async function serve(q, s) {
     }
   }
   if (!u.pathname.startsWith(APP)) return out(404, '{"error":"none"}');
+  if (fs2.existsSync(CLOSED) && !(q.headers["x-wlc-local"] === "1" && !q.headers["x-forwarded-for"])) return get ? out(503, SHUT, { "Content-Type": MIME.html, "Retry-After": "3600" }) : out(503, '{"error":"server"}', { "Retry-After": "3600" });
   const p = u.pathname.slice(APP.length), ip = String(q.headers["x-forwarded-for"] || "").split(",").at(-1).trim();
   if (get) {
     if (p === "config.js") return out(200, CONFIG, { "Content-Type": MIME.js, "Cache-Control": "no-cache" });

@@ -142,6 +142,7 @@ ${f.items.map(i => { const a = Object.entries(i.stores).map(([k, v]) => stock(k,
 const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', webmanifest: 'application/manifest+json', json: 'application/json', woff2: 'font/woff2', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', ico: 'image/x-icon' };
 const WWW = path.join(fs.realpathSync(SRV), 'www'), PAGE = /^(?:[\w-]+\/)*[\w-][\w.-]*\.(\w+)$/;
 const CONFIG = `// Домашний сервер. Supabase здесь не используется.\nwindow.SHOP = { name: 'WoodLasercut Qazaqstan', api: 'api' };\n`;
+const CLOSED = path.join(path.dirname(FILES), 'closed'), SHUT = '<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>WoodLasercut Qazaqstan</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#171310;color:#fff;font:18px/1.5 system-ui;text-align:center"><main><h1 style="color:#f5b62e">WoodLasercut Qazaqstan</h1><p>Магазин временно закрыт. Откройте страницу позже.<br><span lang="kk">Дүкен уақытша жабық. Бетті кейінірек ашыңыз.</span></p></main></html>';
 const hits = new Map(); setInterval(() => { const n = Date.now(); for (const [k, v] of hits) if (v.till < n) hits.delete(k); }, 60000).unref();
 const limit = (k, max, ms) => { const n = Date.now(); let v = hits.get(k); if (!v || v.till < n) hits.set(k, v = { n: 0, till: n + ms }); return ++v.n > max; };
 const LOGIN = /^(login|login_start|register|register_finish|request_again)$/;
@@ -161,6 +162,9 @@ async function serve(q, s) {
   if (get && (u.pathname === '/' || u.pathname + '/' === APP)) return out(302, '', { Location: APP });
   if (u.pathname === '/health') { try { await sql`select count(*) from wlc.settings`; return out(200, '{"ok":true}'); } catch (e) { log('База:', e.message); return out(503, '{"ok":false}'); } }
   if (!u.pathname.startsWith(APP)) return out(404, '{"error":"none"}');
+  // Команда «wlc close»: магазин отвечает 503 только на своём пути. Другие приложения порта работают.
+  // Программа wlc проверяет сервер напрямую: такой запрос не имеет адреса, который добавляет Tailscale.
+  if (fs.existsSync(CLOSED) && !(q.headers['x-wlc-local'] === '1' && !q.headers['x-forwarded-for'])) return get ? out(503, SHUT, { 'Content-Type': MIME.html, 'Retry-After': '3600' }) : out(503, '{"error":"server"}', { 'Retry-After': '3600' });
   const p = u.pathname.slice(APP.length), ip = String(q.headers['x-forwarded-for'] || '').split(',').at(-1).trim();
   if (get) {
     if (p === 'config.js') return out(200, CONFIG, { 'Content-Type': MIME.js, 'Cache-Control': 'no-cache' });
