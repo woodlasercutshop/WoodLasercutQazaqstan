@@ -95,6 +95,8 @@ const splashMin = seen('splash') ? 0 : 1200; mark('splash');
 const hideSplash = () => setTimeout(() => { const s = $('#splash'); if (!s) return; s.classList.add('off'); setTimeout(() => s.remove(), 350); }, Math.max(0, splashMin - performance.now()));
 
 (async () => {
+  // Старый адрес: config.js открывает новый адрес. До перехода видна ссылка.
+  const to = window.SHOP?.moved; if (to) { $('#main').innerHTML = html`<div class="in page"><div class="empty">${icon('globe')}<p>${L('Магазин работает по новому адресу. Мы открываем его.', 'Дүкен жаңа мекенжайда жұмыс істейді. Біз оны ашып жатырмыз.')}</p><a class="b" href="${to}">${L('Открыть магазин', 'Дүкенді ашу')}</a></div></div>`.s; $('#splash')?.remove(); return; }
   setLang(lang); $('#shade').onclick = acts.sideClose;
   if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));
   const c = store.get('catalog'); if (c) { Object.assign(S, { settings: {} }); }

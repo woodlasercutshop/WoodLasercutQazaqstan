@@ -1,6 +1,6 @@
 // Service Worker: работа без интернета и уведомления при закрытом приложении.
 // Имя магазина для уведомлений. Полное название стоит в config.js и в manifest.webmanifest.
-const NAME = 'WoodLasercut Qazaqstan', PRE = 'wlc-', V = PRE + '4';
+const NAME = 'WoodLasercut Qazaqstan', PRE = 'wlc-', V = PRE + '5';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'css/app.css', 'css/fonts.css', 'js/protect.js', 'js/app.js', 'js/ui.js', 'js/api.js', 'js/state.js', 'js/shop.js', 'js/chat.js', 'js/icons.js', 'js/holidays.js', 'js/docs.js', 'icons/logo.webp', 'images/bg/gold-black.svg', 'icons/logo-head.webp', 'icons/icon-192.png', 'fonts/GolosText-cyrillic.woff2', 'fonts/GolosText-cyrillic-ext.woff2', 'fonts/Montserrat-cyrillic.woff2', 'fonts/Montserrat-cyrillic-ext.woff2'];
 // На одном адресе GitHub живут разные приложения. Этот файл читает и удаляет только память этого магазина.
 const own = (r, o) => caches.open(V).then(c => c.match(r, o));
