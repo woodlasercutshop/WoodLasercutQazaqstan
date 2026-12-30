@@ -300,6 +300,7 @@ def get(k='', name=''):
 
 
 def change(add, k=''):
+    k = k.lower()
     c = conf()
     if k not in SHOPS and k not in MORE and not (re.fullmatch(r'[\w-]+', k) and os.path.isdir(f'{BACK}/{k}')):
         stop(f'Нет такой папки: {BACK}/{k}. Введите: sudo kopii status')
@@ -315,6 +316,8 @@ def change(add, k=''):
 
 # ---------- установка ----------
 def install():
+    if os.path.exists(BIN):
+        os.chmod(BIN, 0o755)             # curl создаёт файл без права запуска
     if not shutil.which('pg_restore'):
         stop('PostgreSQL не найден на этом сервере.')
     c = load(CONF)
